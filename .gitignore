@@ -1,0 +1,19 @@
+# Rust build output
+target/
+
+# Node
+node_modules/
+npm-debug.log*
+
+# napi build artifacts (prebuilt binaries + generated bindings)
+*.node
+binding.js
+binding.d.ts
+
+# Database files (logs + archives) — keep local, never commit data
+*.log
+*.archive.log
+
+# Scratch
+conversation.txt
+.DS_Store

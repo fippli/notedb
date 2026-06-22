@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>notedb admin</title>
+    <style>
+      :root {
+        --bg: #0f1115;
+        --panel: #171a21;
+        --panel2: #1e222b;
+        --border: #2a2f3a;
+        --text: #e6e9ef;
+        --muted: #8b93a3;
+        --accent: #6ea8fe;
+        --danger: #f87171;
+        --ok: #4ade80;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font: 14px/1.5 ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        display: grid;
+        grid-template-columns: 240px 1fr;
+        grid-template-rows: auto 1fr;
+        grid-template-areas: 'header header' 'sidebar main';
+        height: 100vh;
+      }
+      header {
+        grid-area: header;
+        padding: 12px 18px;
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        background: var(--panel);
+      }
+      header h1 { font-size: 16px; margin: 0; font-weight: 600; }
+      header .tag { color: var(--muted); font-size: 12px; }
+      header .spacer { flex: 1; }
+      aside {
+        grid-area: sidebar;
+        border-right: 1px solid var(--border);
+        background: var(--panel);
+        padding: 12px;
+        overflow: auto;
+      }
+      main { grid-area: main; padding: 18px; overflow: auto; }
+      h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 8px; }
+      button {
+        font: inherit;
+        background: var(--panel2);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 5px 10px;
+        cursor: pointer;
+      }
+      button:hover { border-color: var(--accent); }
+      button.primary { background: var(--accent); color: #0b1020; border-color: var(--accent); font-weight: 600; }
+      button.danger { color: var(--danger); }
+      input, textarea {
+        font: inherit;
+        background: var(--bg);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 6px 8px;
+        width: 100%;
+      }
+      textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; min-height: 120px; resize: vertical; }
+      .coll-item {
+        display: flex; align-items: center; gap: 6px;
+        padding: 6px 8px; border-radius: 6px; cursor: pointer; color: var(--text);
+      }
+      .coll-item:hover { background: var(--panel2); }
+      .coll-item.active { background: var(--panel2); border: 1px solid var(--accent); }
+      .coll-item .name { flex: 1; }
+      .coll-item .x { color: var(--muted); visibility: hidden; }
+      .coll-item:hover .x { visibility: visible; }
+      .row { display: flex; gap: 8px; align-items: center; }
+      .stack { display: flex; flex-direction: column; gap: 10px; }
+      .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 14px; }
+      table { width: 100%; border-collapse: collapse; }
+      th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+      th { color: var(--muted); font-weight: 500; font-size: 12px; }
+      code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      pre { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 10px; overflow: auto; margin: 0; }
+      .id { color: var(--accent); font-family: ui-monospace, monospace; font-size: 12px; }
+      .muted { color: var(--muted); }
+      .pill { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
+      dialog { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 10px; width: min(560px, 92vw); }
+      dialog::backdrop { background: rgba(0,0,0,.5); }
+      .toast { position: fixed; bottom: 16px; right: 16px; background: var(--panel2); border: 1px solid var(--border); padding: 10px 14px; border-radius: 8px; }
+      .toast.err { border-color: var(--danger); color: var(--danger); }
+      a { color: var(--accent); }
+      details summary { cursor: pointer; color: var(--muted); }
+      .timebar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
+      .timebar.active { color: var(--accent); }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>📓 notedb</h1>
+      <span class="tag">admin</span>
+      <div class="spacer"></div>
+      <button id="btn-compact" title="Snapshot current state, discard prior history">Compact</button>
+      <a href="#docs"><button>API docs</button></a>
+    </header>
+
+    <aside>
+      <h2>Collections</h2>
+      <div id="collections" class="stack"></div>
+      <div class="row" style="margin-top: 12px">
+        <input id="new-coll" placeholder="new collection" />
+        <button id="btn-add-coll" class="primary">+</button>
+      </div>
+    </aside>
+
+    <main id="main"></main>
+
+    <dialog id="note-dialog">
+      <form method="dialog" class="stack">
+        <h2 id="dlg-title">Note</h2>
+        <div id="dlg-id" class="id"></div>
+        <textarea id="dlg-body" spellcheck="false"></textarea>
+        <div class="row" style="justify-content: flex-end">
+          <button value="cancel">Cancel</button>
+          <button id="dlg-save" value="save" class="primary">Save</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script>
+      const $ = (s, r = document) => r.querySelector(s)
+      const api = async (method, url, body) => {
+        const res = await fetch(url, {
+          method,
+          headers: body ? { 'content-type': 'application/json' } : {},
+          body: body ? JSON.stringify(body) : undefined,
+        })
+        if (res.status === 204) return null
+        const data = await res.json().catch(() => ({}))
+        if (!res.ok) throw new Error(data.error || res.statusText)
+        return data
+      }
+      const toast = (msg, err) => {
+        const el = document.createElement('div')
+        el.className = 'toast' + (err ? ' err' : '')
+        el.textContent = msg
+        document.body.appendChild(el)
+        setTimeout(() => el.remove(), 2500)
+      }
+
+      const state = { coll: null, at: null }
+
+      async function loadCollections() {
+        const colls = await api('GET', '/api/collections')
+        const box = $('#collections')
+        box.innerHTML = ''
+        if (!colls.length) box.innerHTML = '<div class="muted">none yet</div>'
+        for (const name of colls) {
+          const div = document.createElement('div')
+          div.className = 'coll-item' + (name === state.coll ? ' active' : '')
+          div.innerHTML = `<span class="name">${name}</span><span class="x" title="drop">✕</span>`
+          div.querySelector('.name').onclick = () => selectCollection(name)
+          div.querySelector('.x').onclick = async (e) => {
+            e.stopPropagation()
+            if (!confirm(`Drop collection "${name}"? History is preserved on disk.`)) return
+            await api('DELETE', '/api/collections/' + encodeURIComponent(name))
+            if (state.coll === name) state.coll = null
+            await loadCollections()
+            renderMain()
+          }
+          box.appendChild(div)
+        }
+      }
+
+      async function selectCollection(name) {
+        state.coll = name
+        state.at = null
+        await loadCollections()
+        renderMain()
+      }
+
+      async function renderMain() {
+        const main = $('#main')
+        if (!state.coll) {
+          main.innerHTML = docsHtml()
+          return
+        }
+        const col = encodeURIComponent(state.coll)
+        const q = state.at != null ? '?at=' + state.at : ''
+        const notes = await api('GET', `/api/collections/${col}/notes${q}`)
+        main.innerHTML = `
+          <div class="timebar ${state.at != null ? 'active' : ''}">
+            <strong>${state.coll}</strong>
+            <span class="pill">${notes.length} notes</span>
+            <div class="spacer" style="flex:1"></div>
+            <label class="muted">time travel t=</label>
+            <input id="at" type="number" min="0" style="width:90px" placeholder="now" value="${state.at ?? ''}" />
+            <button id="btn-now">now</button>
+            <button id="btn-new" class="primary" ${state.at != null ? 'disabled' : ''}>+ New note</button>
+          </div>
+          <table>
+            <thead><tr><th>id</th><th>document</th><th style="width:160px"></th></tr></thead>
+            <tbody>
+              ${notes
+                .map(
+                  (n) => `
+                <tr data-id="${n.id}">
+                  <td class="id">${n.id}</td>
+                  <td><pre>${esc(JSON.stringify(stripId(n), null, 2))}</pre></td>
+                  <td>
+                    <div class="stack">
+                      <button data-act="edit">Edit</button>
+                      <button data-act="history">History</button>
+                      <button data-act="forget" class="danger">Forget</button>
+                    </div>
+                  </td>
+                </tr>`
+                )
+                .join('')}
+            </tbody>
+          </table>`
+
+        $('#at').onchange = (e) => {
+          const v = e.target.value.trim()
+          state.at = v === '' ? null : Number(v)
+          renderMain()
+        }
+        $('#btn-now').onclick = () => {
+          state.at = null
+          renderMain()
+        }
+        const newBtn = $('#btn-new')
+        if (newBtn) newBtn.onclick = () => openNote(null)
+        main.querySelectorAll('tr[data-id]').forEach((tr) => {
+          const id = tr.dataset.id
+          tr.querySelector('[data-act="edit"]').onclick = () => openNote(id)
+          tr.querySelector('[data-act="forget"]').onclick = () => forgetNote(id)
+          tr.querySelector('[data-act="history"]').onclick = () => showHistory(id)
+        })
+      }
+
+      const stripId = (n) => {
+        const { id, ...rest } = n
+        return rest
+      }
+      const esc = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))
+
+      const dlg = $('#note-dialog')
+      let editingId = null
+      function openNote(id) {
+        editingId = id
+        $('#dlg-title').textContent = id ? 'Edit note' : 'New note'
+        $('#dlg-id').textContent = id || ''
+        if (id) {
+          const tr = $(`tr[data-id="${id}"]`)
+          $('#dlg-body').value = tr.querySelector('pre').textContent
+        } else {
+          $('#dlg-body').value = '{\n  \n}'
+        }
+        dlg.showModal()
+      }
+      $('#dlg-save').onclick = async (e) => {
+        e.preventDefault()
+        let doc
+        try {
+          doc = JSON.parse($('#dlg-body').value)
+        } catch (err) {
+          return toast('Invalid JSON: ' + err.message, true)
+        }
+        const col = encodeURIComponent(state.coll)
+        try {
+          if (editingId) {
+            await api('PUT', `/api/collections/${col}/notes/${encodeURIComponent(editingId)}`, doc)
+          } else {
+            await api('POST', `/api/collections/${col}/notes`, doc)
+          }
+          dlg.close()
+          renderMain()
+          toast('Saved')
+        } catch (err) {
+          toast(err.message, true)
+        }
+      }
+
+      async function forgetNote(id) {
+        if (!confirm('Forget this note? It stays in history.')) return
+        const col = encodeURIComponent(state.coll)
+        await api('DELETE', `/api/collections/${col}/notes/${encodeURIComponent(id)}`)
+        renderMain()
+        toast('Forgotten')
+      }
+
+      async function showHistory(id) {
+        const col = encodeURIComponent(state.coll)
+        const hist = await api('GET', `/api/collections/${col}/notes/${encodeURIComponent(id)}/history`)
+        $('#dlg-title').textContent = 'History'
+        $('#dlg-id').textContent = id
+        $('#dlg-body').value = hist
+          .map((h) => `t=${h.t}  ${h.op}` + (h.doc ? '\n' + JSON.stringify(h.doc, null, 2) : ''))
+          .join('\n\n')
+        editingId = null
+        dlg.showModal()
+      }
+
+      $('#btn-add-coll').onclick = async () => {
+        const name = $('#new-coll').value.trim()
+        if (!name) return
+        await api('POST', '/api/collections', { name })
+        $('#new-coll').value = ''
+        await loadCollections()
+        selectCollection(name)
+      }
+      $('#new-coll').onkeydown = (e) => { if (e.key === 'Enter') $('#btn-add-coll').click() }
+
+      $('#btn-compact').onclick = async () => {
+        if (!confirm('Compact the log? Prior history is discarded (no archive).')) return
+        await api('POST', '/api/compact', {})
+        toast('Compacted')
+        renderMain()
+      }
+
+      function docsHtml() {
+        const rows = [
+          ['GET', '/api/collections', 'List collections'],
+          ['POST', '/api/collections', 'Create a collection — body {"name"}'],
+          ['DELETE', '/api/collections/:name', 'Drop a collection'],
+          ['GET', '/api/collections/:col/notes', 'List notes (optional ?at=t)'],
+          ['POST', '/api/collections/:col/notes', 'Insert a note — body = document'],
+          ['GET', '/api/collections/:col/notes/:id', 'Read a note (optional ?at=t)'],
+          ['PUT', '/api/collections/:col/notes/:id', 'Update a note — body = document'],
+          ['DELETE', '/api/collections/:col/notes/:id', 'Forget a note (tombstone)'],
+          ['GET', '/api/collections/:col/notes/:id/history', 'Full version history'],
+          ['POST', '/api/compact', 'Compact the log — body {"archive"?}'],
+        ]
+        return `
+          <div class="card" id="docs">
+            <h2>Welcome</h2>
+            <p class="muted">Pick or create a collection on the left to browse notes. This page is a thin Express app over <code>notedb</code> — Rust core, append-only log, immutable history.</p>
+            <h2 style="margin-top:18px">REST API</h2>
+            <table>
+              <thead><tr><th style="width:70px">method</th><th>path</th><th>description</th></tr></thead>
+              <tbody>
+                ${rows
+                  .map(
+                    ([m, p, d]) =>
+                      `<tr><td><span class="pill">${m}</span></td><td><code>${p}</code></td><td class="muted">${d}</td></tr>`
+                  )
+                  .join('')}
+              </tbody>
+            </table>
+            <h2 style="margin-top:18px">SDK (what the server calls)</h2>
+            <pre>import notedb from "notedb"
+const db = notedb.use("/data/db.log")
+const cars = db.collections.add("cars")
+const note = cars.remember({ make: "Volvo", year: 1992 })
+cars.remember(note.id, { make: "Volvo", year: 1993 }) // update
+cars.read(note.id, { at: 1 })                           // time travel
+cars.history(note.id)                                   // full history
+cars.find(d => d.year > 1990)
+cars.forget(note.id)</pre>
+          </div>`
+      }
+
+      loadCollections().then(renderMain)
+    </script>
+  </body>
+</html>
