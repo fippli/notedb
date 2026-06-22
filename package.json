@@ -2,6 +2,29 @@
   "name": "notedb",
   "version": "0.1.0",
   "description": "A Datomic and SQLite inspired embedded document database. Immutable, append-only, file-backed.",
+  "author": "Filip Johansson <filip@nextml.com>",
+  "license": "MIT",
+  "homepage": "https://github.com/fippli/notedb#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fippli/notedb.git"
+  },
+  "bugs": {
+    "url": "https://github.com/fippli/notedb/issues"
+  },
+  "keywords": [
+    "database",
+    "embedded",
+    "document",
+    "json",
+    "append-only",
+    "immutable",
+    "time-travel",
+    "datomic",
+    "sqlite",
+    "napi",
+    "rust"
+  ],
   "main": "index.js",
   "types": "index.d.ts",
   "type": "commonjs",
@@ -21,7 +44,8 @@
   "scripts": {
     "build": "napi build --platform --release --js binding.js --dts binding.d.ts",
     "build:debug": "napi build --platform --js binding.js --dts binding.d.ts",
-    "test": "node test.mjs"
+    "test": "node test.mjs",
+    "prepublishOnly": "napi build --platform --release --js binding.js --dts binding.d.ts && node test.mjs"
   },
   "devDependencies": {
     "@napi-rs/cli": "^2.18.4"
