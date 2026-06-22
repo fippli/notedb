@@ -1,8 +1,10 @@
 import notedb from './index.js'
 import { rmSync, existsSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
-const DB = '/tmp/notedb-test.log'
-const ARCHIVE = '/tmp/notedb-test.archive.log'
+const DB = join(tmpdir(), 'notedb-test.log')
+const ARCHIVE = join(tmpdir(), 'notedb-test.archive.log')
 for (const f of [DB, ARCHIVE]) if (existsSync(f)) rmSync(f)
 
 let pass = 0,
