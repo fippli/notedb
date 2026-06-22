@@ -16,13 +16,13 @@ MongoDB needs a running server, and the JS-only embedded stores are abandoned.
 ## Install
 
 ```sh
-npm install notedb
+npm install @fippli/notedb
 ```
 
 ## Quick start
 
 ```js
-import notedb from "notedb"
+import notedb from "@fippli/notedb"
 
 const db = notedb.use("/data/db.log")
 

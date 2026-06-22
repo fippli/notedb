@@ -1,9 +1,12 @@
 {
-  "name": "notedb",
+  "name": "@fippli/notedb",
   "version": "0.1.0",
   "description": "A Datomic and SQLite inspired embedded document database. Immutable, append-only, file-backed.",
   "author": "Filip Johansson <filip@nextml.com>",
   "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
   "homepage": "https://github.com/fippli/notedb#readme",
   "repository": {
     "type": "git",
